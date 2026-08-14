@@ -1,0 +1,229 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+  <meta charset="UTF-8">
+  <title>Manual Metodológico y Formulación Matemática - GeoFire ROC</title>
+  <style>
+    body {
+      font-family: 'Segoe UI', Calibri, Arial, sans-serif;
+      margin: 40px auto;
+      max-width: 850px;
+      line-height: 1.6;
+      color: #1a202c;
+      padding: 0 20px;
+    }
+    h1 { color: #c2410c; border-bottom: 2px solid #ea580c; padding-bottom: 10px; font-size: 26px; }
+    h2 { color: #0f172a; border-bottom: 1px solid #cbd5e1; padding-bottom: 6px; margin-top: 30px; font-size: 20px; }
+    h3 { color: #334155; margin-top: 20px; font-size: 16px; }
+    .box {
+      background-color: #f8fafc;
+      border-left: 4px solid #ea580c;
+      padding: 14px 18px;
+      margin: 16px 0;
+      border-radius: 0 8px 8px 0;
+    }
+    .formula-box {
+      background-color: #f1f5f9;
+      border: 1px solid #cbd5e1;
+      padding: 12px 18px;
+      border-radius: 6px;
+      font-family: 'Cambria Math', 'Times New Roman', serif;
+      font-size: 16px;
+      margin: 12px 0;
+    }
+    table {
+      width: 100%;
+      border-collapse: collapse;
+      margin: 18px 0;
+      font-size: 14px;
+    }
+    th, td {
+      border: 1px solid #cbd5e1;
+      padding: 9px 12px;
+      text-align: left;
+    }
+    th {
+      background-color: #f1f5f9;
+      color: #0f172a;
+      font-weight: 700;
+    }
+    tr:nth-child(even) { background-color: #f8fafc; }
+    code {
+      background-color: #f1f5f9;
+      padding: 2px 6px;
+      border-radius: 4px;
+      font-family: Consolas, monospace;
+      font-size: 13px;
+    }
+    .footer {
+      margin-top: 50px;
+      font-size: 12px;
+      color: #64748b;
+      border-top: 1px solid #e2e8f0;
+      padding-top: 15px;
+      text-align: center;
+    }
+    @media print {
+      body { margin: 20px; }
+      .box { border-left-color: #000; }
+    }
+  </style>
+</head>
+<body>
+
+  <h1>Manual Metodológico y Formulación Matemática</h1>
+  <p><strong>Proyecto:</strong> GeoFire ROC - Calibración y Evaluación de Índices de Severidad de Incendios<br>
+  <strong>Índices:</strong> dNBR, RBR, RdNBR | <strong>Marco Metodológico:</strong> Hanley & McNeil (1982), Youden (1950)</p>
+
+  <div class="box">
+    <strong>Nota de compatibilidad:</strong> Este documento puede abrirse directamente en <strong>Microsoft Word</strong> (haciendo clic derecho > <em>Abrir con > Word</em>) o guardarse en formato PDF manteniendo toda su estructura de tablas y fórmulas.
+  </div>
+
+  <h2>1. Fundamento de la Metodología ROC</h2>
+  <p>El análisis ROC (<em>Receiver Operating Characteristic</em>) evalúa la capacidad de un índice espectral continuo para discriminar entre dos estados reales verificados en terreno: <strong>Áreas Quemadas (Clase 1, Positivo)</strong> y <strong>Áreas No Quemadas / Control (Clase 0, Negativo)</strong> a lo largo de todos los posibles umbrales de decisión.</p>
+
+  <h2>2. Formulación Matemática de las Métricas Diagnósticas</h2>
+
+  <h3>2.1. Matriz de Confusión por Umbral</h3>
+  <p>Para un umbral de corte <em>T</em> y una observación <em>(y, Clase)</em>:</p>
+  <ul>
+    <li><strong>Verdadero Positivo (VP):</strong> <code>Clase = 1</code> y <code>y &ge; T</code></li>
+    <li><strong>Falso Negativo (FN):</strong> <code>Clase = 1</code> y <code>y &lt; T</code></li>
+    <li><strong>Falso Positivo (FP):</strong> <code>Clase = 0</code> y <code>y &ge; T</code></li>
+    <li><strong>Verdadero Negativo (VN):</strong> <code>Clase = 0</code> y <code>y &lt; T</code></li>
+  </ul>
+
+  <h3>2.2. Ecuaciones Principales</h3>
+  
+  <div class="formula-box">
+    <strong>Sensibilidad (TPR - Tasa de Verdaderos Positivos):</strong><br>
+    Sensibilidad = VP / (VP + FN)
+  </div>
+
+  <div class="formula-box">
+    <strong>Especificidad (TNR - Tasa de Verdaderos Negativos):</strong><br>
+    Especificidad = VN / (FP + VN)
+  </div>
+
+  <div class="formula-box">
+    <strong>1 - Especificidad (FPR - Tasa de Falsos Positivos):</strong><br>
+    FPR = FP / (FP + VN) = 1 - Especificidad
+  </div>
+
+  <div class="formula-box">
+    <strong>Exactitud Global (Accuracy):</strong><br>
+    Accuracy = (VP + VN) / (VP + FP + VN + FN)
+  </div>
+
+  <div class="formula-box">
+    <strong>Precisión (Valor Predictivo Positivo - PPV):</strong><br>
+    Precisión = VP / (VP + FP)
+  </div>
+
+  <div class="formula-box">
+    <strong>Medida F1 (F1-Score):</strong><br>
+    F1 = 2 &times; VP / (2 &times; VP + FP + FN)
+  </div>
+
+  <div class="formula-box">
+    <strong>Índice J de Youden (Punto de Corte Óptimo):</strong><br>
+    J = Sensibilidad + Especificidad - 1 = TPR - FPR<br>
+    <em>Umbral Óptimo = Umbral T donde J alcanza su valor máximo [máx(J)]</em>
+  </div>
+
+  <h2>3. Método de Hanley & McNeil (1982)</h2>
+  <p>Permite estimar la varianza y el Error Estándar (SE) del Área Bajo la Curva ROC (AUC), así como contrastar formalmente la superioridad entre índices espectrales:</p>
+
+  <div class="formula-box">
+    <strong>Parámetro Q1:</strong><br>
+    Q1 = AUC / (2 - AUC)<br>
+    <em>(Probabilidad de que dos puntos de quema elegidos al azar sean ambos calificados con un índice superior a un punto de no quema).</em>
+  </div>
+
+  <div class="formula-box">
+    <strong>Parámetro Q2:</strong><br>
+    Q2 = (2 &times; AUC<sup>2</sup>) / (1 + AUC)<br>
+    <em>(Probabilidad de que un punto de quema sea calificado con un índice superior a dos puntos de no quema elegidos al azar).</em>
+  </div>
+
+  <div class="formula-box">
+    <strong>Error Estándar del AUC [SE(AUC)] (Hanley & McNeil 1982):</strong><br>
+    SE = &radic; [ ( AUC &times; (1 - AUC) + (Na - 1) &times; (Q1 - AUC<sup>2</sup>) + (Nn - 1) &times; (Q2 - AUC<sup>2</sup>) ) / (Na &times; Nn) ]<br>
+    <em>Donde Na = Total de casos de quema (25), Nn = Total de casos de control (25).</em>
+  </div>
+
+  <div class="formula-box">
+    <strong>Prueba Z de Comparación entre dos Índices (ej. RBR vs dNBR):</strong><br>
+    Diferencia = | AUC<sub>1</sub> - AUC<sub>2</sub> |<br>
+    SE<sub>combinado</sub> = &radic; ( SE<sub>1</sub><sup>2</sup> + SE<sub>2</sub><sup>2</sup> )<br>
+    Z = Diferencia / SE<sub>combinado</sub><br>
+    p-valor = 2 &times; (1 - &Phi;(|Z|))<br>
+    <em>Regla de decisión: Si p &lt; 0.05, la diferencia en capacidad predictiva es estadísticamente significativa (&alpha; = 5%).</em>
+  </div>
+
+  <h2>4. Estructura y Formato del Archivo CSV de Entrada</h2>
+  <table>
+    <thead>
+      <tr>
+        <th>Columna</th>
+        <th>Tipo de Dato</th>
+        <th>Valores de Ejemplo</th>
+        <th>Descripción</th>
+      </tr>
+    </thead>
+    <tbody>
+      <tr>
+        <td><strong>ID</strong></td>
+        <td>Texto o Número</td>
+        <td>1, 2, P-01</td>
+        <td>Identificador único del punto muestreado.</td>
+      </tr>
+      <tr>
+        <td><strong>Clase_</strong></td>
+        <td>Texto</td>
+        <td>Quema, Control</td>
+        <td>Etiqueta descriptiva del estado de campo.</td>
+      </tr>
+      <tr>
+        <td><strong>Clase</strong></td>
+        <td>Binario (1 o 0)</td>
+        <td>1 (Quema), 0 (Control)</td>
+        <td>Verdad de terreno binaria para la calibración.</td>
+      </tr>
+      <tr>
+        <td><strong>dNBR</strong></td>
+        <td>Decimal</td>
+        <td>650.30, 220.15, -15.20</td>
+        <td>Differenced Normalized Burn Ratio.</td>
+      </tr>
+      <tr>
+        <td><strong>RBR</strong></td>
+        <td>Decimal</td>
+        <td>0.3450, 0.1120, -0.0100</td>
+        <td>Relativized Burn Ratio.</td>
+      </tr>
+      <tr>
+        <td><strong>RdNBR</strong></td>
+        <td>Decimal</td>
+        <td>8.7500, 2.9500, -0.2000</td>
+        <td>Relativized Differenced NBR.</td>
+      </tr>
+    </tbody>
+  </table>
+
+  <h2>5. Referencias Bibliográficas</h2>
+  <ol>
+    <li><strong>Hanley, J. A., & McNeil, B. J. (1982).</strong> The meaning and use of the area under a receiver operating characteristic (ROC) curve. <em>Radiology</em>, 143(1), 29-36.</li>
+    <li><strong>Hanley, J. A., & McNeil, B. J. (1983).</strong> A method of comparing the areas under receiver operating characteristic curves derived from the same cases. <em>Radiology</em>, 148(3), 839-843.</li>
+    <li><strong>Youden, W. J. (1950).</strong> Index for rating diagnostic tests. <em>Cancer</em>, 3(1), 32-35.</li>
+    <li><strong>Key, C. H., & Benson, N. C. (2006).</strong> Landscape assessment: Ground measure of severity, the Composite Burn Index; and Remote sensing of severity, the Normalized Burn Ratio. <em>FIREMON</em>, RMRS-GTR-164-CD.</li>
+    <li><strong>Parks, S. A., Dillon, G. K., & Miller, C. (2014).</strong> A new metric for quantifying burn severity: The relativized burn ratio (RBR). <em>Remote Sensing</em>, 6(3), 1827-1844.</li>
+    <li><strong>Miller, J. D., & Thode, A. E. (2007).</strong> Quantifying burn severity in a heterogeneous landscape with a relative version of the delta Normalized Burn Ratio (RdNBR). <em>Remote Sensing of Environment</em>, 109(1), 66-80.</li>
+  </ol>
+
+  <div class="footer">
+    GeoFire ROC - Documentación Técnica y Metodológica generada para investigación en teledetección y severidad de incendios.
+  </div>
+
+</body>
+</html>

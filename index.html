@@ -1,0 +1,703 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>GeoFire ROC | Calibración de Índices de Severidad de Incendios</title>
+  <!-- Google Fonts & Font Awesome Icons -->
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=Plus+Jakarta+Sans:wght@300;400;500;600;700;800&family=JetBrains+Mono:wght@400;500;600&display=swap" rel="stylesheet">
+  <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.5.1/css/all.min.css">
+  <!-- Chart.js & PapaParse -->
+  <script src="https://cdn.jsdelivr.net/npm/chart.js@4.4.1/dist/chart.umd.min.js"></script>
+  <script src="https://cdn.jsdelivr.net/npm/papaparse@5.4.1/papaparse.min.js"></script>
+  <link rel="stylesheet" href="styles.css">
+</head>
+<body>
+  <div class="app-layout">
+    <!-- Sidebar -->
+    <aside class="sidebar">
+      <div class="brand">
+        <div class="brand-icon"><i class="fa-solid fa-fire-flame-curved"></i></div>
+        <div class="brand-text">
+          <h1>GeoFire ROC</h1>
+          <span>Teledetección & Severidad</span>
+        </div>
+      </div>
+
+      <nav class="nav-menu">
+        <button class="nav-item active" data-tab="tab-dashboard">
+          <i class="fa-solid fa-gauge-high"></i> <span>Dashboard General</span>
+        </button>
+        <button class="nav-item" data-tab="tab-database">
+          <i class="fa-solid fa-database"></i> <span>Base de Datos</span>
+          <span class="badge" id="data-count-badge">50</span>
+        </button>
+        <div class="nav-section-title">Análisis de Índices</div>
+        <button class="nav-item" data-tab="tab-dnbr">
+          <i class="fa-solid fa-chart-line"></i> <span>Índice dNBR</span>
+        </button>
+        <button class="nav-item" data-tab="tab-rbr">
+          <i class="fa-solid fa-chart-line"></i> <span>Índice RBR</span>
+        </button>
+        <button class="nav-item" data-tab="tab-rdnbr">
+          <i class="fa-solid fa-chart-line"></i> <span>Índice RdNBR</span>
+        </button>
+        <div class="nav-section-title">Estadística Avanzada</div>
+        <button class="nav-item" data-tab="tab-comparison">
+          <i class="fa-solid fa-scale-balanced"></i> <span>Comparación & Hanley-McNeil</span>
+        </button>
+        <button class="nav-item" data-tab="tab-classifier">
+          <i class="fa-solid fa-crosshairs"></i> <span>Clasificador en Vivo</span>
+        </button>
+      </nav>
+
+      <div class="sidebar-footer">
+        <div class="status-indicator">
+          <span class="dot live"></span>
+          <span>Modelo Calibrado</span>
+        </div>
+        <small>Método Hanley & McNeil (1982)</small>
+      </div>
+    </aside>
+
+    <!-- Main Content -->
+    <main class="main-content">
+      <!-- Top Navbar -->
+      <header class="top-header">
+        <div class="header-title">
+          <h2 id="page-title">Dashboard de Evaluación de Desempeño</h2>
+          <p id="page-subtitle">Evaluación de precisión, curvas ROC y calibración de umbrales óptimos de severidad</p>
+        </div>
+        <div class="header-actions">
+          <button class="btn btn-secondary" id="btn-sample-data" title="Restaurar datos de muestra del estudio">
+            <i class="fa-solid fa-rotate-left"></i> Datos Base
+          </button>
+          <button class="btn btn-secondary" id="btn-export-csv" title="Exportar métricas consolidadas">
+            <i class="fa-solid fa-file-arrow-down"></i> Exportar CSV
+          </button>
+          <button class="btn btn-primary" id="btn-import-modal" title="Cargar archivo CSV">
+            <i class="fa-solid fa-file-import"></i> Cargar Datos
+          </button>
+        </div>
+      </header>
+
+      <!-- TAB 1: DASHBOARD GENERAL -->
+      <section id="tab-dashboard" class="tab-pane active">
+        <!-- Overview Cards -->
+        <div class="kpi-grid">
+          <div class="kpi-card highlight">
+            <div class="kpi-icon"><i class="fa-solid fa-trophy"></i></div>
+            <div class="kpi-body">
+              <span class="kpi-label">Mejor Clasificador</span>
+              <h3 class="kpi-value" id="kpi-best-index">RBR</h3>
+              <p class="kpi-desc" id="kpi-best-auc">AUC: 0.9952 (Excelente)</p>
+            </div>
+          </div>
+          <div class="kpi-card">
+            <div class="kpi-icon"><i class="fa-solid fa-fire"></i></div>
+            <div class="kpi-body">
+              <span class="kpi-label">Casos Quemados (Na)</span>
+              <h3 class="kpi-value" id="kpi-cases-pos">25</h3>
+              <p class="kpi-desc">Clase 1 (Verdad terreno)</p>
+            </div>
+          </div>
+          <div class="kpi-card">
+            <div class="kpi-icon"><i class="fa-solid fa-tree"></i></div>
+            <div class="kpi-body">
+              <span class="kpi-label">Casos Control (Nn)</span>
+              <h3 class="kpi-value" id="kpi-cases-neg">25</h3>
+              <p class="kpi-desc">Clase 0 (No quemado)</p>
+            </div>
+          </div>
+          <div class="kpi-card">
+            <div class="kpi-icon"><i class="fa-solid fa-bullseye"></i></div>
+            <div class="kpi-body">
+              <span class="kpi-label">Umbrales Evaluados</span>
+              <h3 class="kpi-value" id="kpi-thresholds-count">51</h3>
+              <p class="kpi-desc">Por cada índice espectral</p>
+            </div>
+          </div>
+        </div>
+
+        <!-- Comparative Summary Cards -->
+        <div class="indices-summary-grid">
+          <!-- dNBR Card -->
+          <div class="index-card">
+            <div class="index-card-header">
+              <div class="tag tag-dnbr">dNBR</div>
+              <span class="index-full-name">Differenced Normalized Burn Ratio</span>
+            </div>
+            <div class="index-stats">
+              <div class="stat"><span class="stat-lbl">AUC</span><strong id="dash-dnbr-auc">0.9104</strong></div>
+              <div class="stat"><span class="stat-lbl">Umbral Óptimo</span><strong id="dash-dnbr-thresh">598.45</strong></div>
+              <div class="stat"><span class="stat-lbl">Youden J Máx</span><strong id="dash-dnbr-youden">0.6800</strong></div>
+              <div class="stat"><span class="stat-lbl">Exactitud</span><strong id="dash-dnbr-acc">84.0%</strong></div>
+            </div>
+            <button class="btn btn-outline btn-sm view-index-btn" data-target="tab-dnbr">Ver Análisis Detallado &rarr;</button>
+          </div>
+
+          <!-- RBR Card -->
+          <div class="index-card best-featured">
+            <div class="badge-ribbon"><i class="fa-solid fa-crown"></i> Superior</div>
+            <div class="index-card-header">
+              <div class="tag tag-rbr">RBR</div>
+              <span class="index-full-name">Relativized Burn Ratio</span>
+            </div>
+            <div class="index-stats">
+              <div class="stat"><span class="stat-lbl">AUC</span><strong id="dash-rbr-auc" class="text-success">0.9952</strong></div>
+              <div class="stat"><span class="stat-lbl">Umbral Óptimo</span><strong id="dash-rbr-thresh">0.2871</strong></div>
+              <div class="stat"><span class="stat-lbl">Youden J Máx</span><strong id="dash-rbr-youden">0.9600</strong></div>
+              <div class="stat"><span class="stat-lbl">Exactitud</span><strong id="dash-rbr-acc">98.0%</strong></div>
+            </div>
+            <button class="btn btn-primary btn-sm view-index-btn" data-target="tab-rbr">Ver Análisis Detallado &rarr;</button>
+          </div>
+
+          <!-- RdNBR Card -->
+          <div class="index-card">
+            <div class="index-card-header">
+              <div class="tag tag-rdnbr">RdNBR</div>
+              <span class="index-full-name">Relativized Differenced NBR</span>
+            </div>
+            <div class="index-stats">
+              <div class="stat"><span class="stat-lbl">AUC</span><strong id="dash-rdnbr-auc">0.9824</strong></div>
+              <div class="stat"><span class="stat-lbl">Umbral Óptimo</span><strong id="dash-rdnbr-thresh">7.8410</strong></div>
+              <div class="stat"><span class="stat-lbl">Youden J Máx</span><strong id="dash-rdnbr-youden">0.9200</strong></div>
+              <div class="stat"><span class="stat-lbl">Exactitud</span><strong id="dash-rdnbr-acc">96.0%</strong></div>
+            </div>
+            <button class="btn btn-outline btn-sm view-index-btn" data-target="tab-rdnbr">Ver Análisis Detallado &rarr;</button>
+          </div>
+        </div>
+
+        <!-- Comparative Chart -->
+        <div class="card chart-card">
+          <div class="card-header">
+            <div>
+              <h3><i class="fa-solid fa-chart-line"></i> Comparación de Curvas ROC (Receiver Operating Characteristic)</h3>
+              <p class="card-subtitle">Sensibilidad (Tasa Verdaderos Positivos) vs. 1 - Especificidad (Tasa Falsos Positivos)</p>
+            </div>
+          </div>
+          <div class="chart-wrapper">
+            <canvas id="dashboardRocChart"></canvas>
+          </div>
+        </div>
+      </section>
+
+      <!-- TAB 2: BASE DE DATOS -->
+      <section id="tab-database" class="tab-pane">
+        <div class="card">
+          <div class="card-header flex-between">
+            <div>
+              <h3><i class="fa-solid fa-table-list"></i> Registro de Muestras de Campo y Valores Espectrales</h3>
+              <p class="card-subtitle">Datos utilizados para el cálculo de matrices de confusión y calibración</p>
+            </div>
+            <div class="table-actions">
+              <div class="search-box">
+                <i class="fa-solid fa-magnifying-glass"></i>
+                <input type="text" id="db-search" placeholder="Buscar por ID o clase...">
+              </div>
+              <button class="btn btn-secondary btn-sm" id="btn-add-sample">
+                <i class="fa-solid fa-plus"></i> Nueva Muestra
+              </button>
+            </div>
+          </div>
+          <div class="table-responsive">
+            <table class="data-table" id="samples-table">
+              <thead>
+                <tr>
+                  <th>ID</th>
+                  <th>Clase (Texto)</th>
+                  <th>Clase (0 / 1)</th>
+                  <th>dNBR</th>
+                  <th>RBR</th>
+                  <th>RdNBR</th>
+                  <th>Acciones</th>
+                </tr>
+              </thead>
+              <tbody id="samples-table-body">
+                <!-- Injected by JS -->
+              </tbody>
+            </table>
+          </div>
+        </div>
+      </section>
+
+      <!-- TAB 3: ANALISIS dNBR -->
+      <section id="tab-dnbr" class="tab-pane index-analysis-pane" data-index-key="dNBR">
+        <div class="index-detail-header">
+          <div class="index-title-group">
+            <span class="tag tag-dnbr">dNBR</span>
+            <h2>Differenced Normalized Burn Ratio</h2>
+          </div>
+          <div class="optimal-threshold-badge">
+            <span class="badge-label">Umbral Óptimo Seleccionado</span>
+            <span class="badge-value" id="dnbr-opt-thresh-val">598.45</span>
+          </div>
+        </div>
+
+        <div class="kpi-grid kpi-grid-6">
+          <div class="kpi-card mini">
+            <span class="kpi-label">AUC</span>
+            <h4 class="kpi-value" id="dnbr-auc-val">0.9104</h4>
+          </div>
+          <div class="kpi-card mini">
+            <span class="kpi-label">Youden J Máx</span>
+            <h4 class="kpi-value" id="dnbr-youden-val">0.6800</h4>
+          </div>
+          <div class="kpi-card mini">
+            <span class="kpi-label">Sensibilidad (TPR)</span>
+            <h4 class="kpi-value text-success" id="dnbr-sens-val">76.0%</h4>
+          </div>
+          <div class="kpi-card mini">
+            <span class="kpi-label">Especificidad (TNR)</span>
+            <h4 class="kpi-value text-info" id="dnbr-spec-val">92.0%</h4>
+          </div>
+          <div class="kpi-card mini">
+            <span class="kpi-label">Exactitud (Accuracy)</span>
+            <h4 class="kpi-value" id="dnbr-acc-val">84.0%</h4>
+          </div>
+          <div class="kpi-card mini">
+            <span class="kpi-label">Medida F1</span>
+            <h4 class="kpi-value" id="dnbr-f1-val">0.8261</h4>
+          </div>
+        </div>
+
+        <div class="grid-2-col">
+          <div class="card">
+            <div class="card-header">
+              <h3><i class="fa-solid fa-chart-area"></i> Curva ROC de dNBR</h3>
+            </div>
+            <div class="chart-wrapper">
+              <canvas id="dnbrRocChart"></canvas>
+            </div>
+          </div>
+          <div class="card">
+            <div class="card-header">
+              <h3><i class="fa-solid fa-sliders"></i> Sensibilidad y Especificidad por Umbral</h3>
+            </div>
+            <div class="chart-wrapper">
+              <canvas id="dnbrTradeoffChart"></canvas>
+            </div>
+          </div>
+        </div>
+
+        <div class="card mt-4">
+          <div class="card-header flex-between">
+            <div>
+              <h3><i class="fa-solid fa-table-cells"></i> Matriz de Confusión y Métricas para los 51 Umbrales</h3>
+              <p class="card-subtitle">Cálculo de VP, FP, VN, FN y métricas derivadas en cada punto medio de corte</p>
+            </div>
+            <button class="btn btn-secondary btn-sm export-index-csv" data-index="dNBR">
+              <i class="fa-solid fa-download"></i> Exportar Tabla
+            </button>
+          </div>
+          <div class="table-responsive max-height-table">
+            <table class="data-table matrix-table" id="dnbr-matrix-table">
+              <thead>
+                <tr>
+                  <th>Umbral</th>
+                  <th>Valor de Corte</th>
+                  <th>VP</th>
+                  <th>FP</th>
+                  <th>VN</th>
+                  <th>FN</th>
+                  <th>Exactitud</th>
+                  <th>Error</th>
+                  <th>Sensibilidad</th>
+                  <th>Especificidad</th>
+                  <th>1 - Espec.</th>
+                  <th>Precisión</th>
+                  <th>Medida F</th>
+                  <th>Youden J</th>
+                </tr>
+              </thead>
+              <tbody id="dnbr-matrix-body"></tbody>
+            </table>
+          </div>
+        </div>
+      </section>
+
+      <!-- TAB 4: ANALISIS RBR -->
+      <section id="tab-rbr" class="tab-pane index-analysis-pane" data-index-key="RBR">
+        <div class="index-detail-header">
+          <div class="index-title-group">
+            <span class="tag tag-rbr">RBR</span>
+            <h2>Relativized Burn Ratio</h2>
+          </div>
+          <div class="optimal-threshold-badge">
+            <span class="badge-label">Umbral Óptimo Seleccionado</span>
+            <span class="badge-value" id="rbr-opt-thresh-val">0.2871</span>
+          </div>
+        </div>
+
+        <div class="kpi-grid kpi-grid-6">
+          <div class="kpi-card mini">
+            <span class="kpi-label">AUC</span>
+            <h4 class="kpi-value text-success" id="rbr-auc-val">0.9952</h4>
+          </div>
+          <div class="kpi-card mini">
+            <span class="kpi-label">Youden J Máx</span>
+            <h4 class="kpi-value" id="rbr-youden-val">0.9600</h4>
+          </div>
+          <div class="kpi-card mini">
+            <span class="kpi-label">Sensibilidad (TPR)</span>
+            <h4 class="kpi-value text-success" id="rbr-sens-val">96.0%</h4>
+          </div>
+          <div class="kpi-card mini">
+            <span class="kpi-label">Especificidad (TNR)</span>
+            <h4 class="kpi-value text-info" id="rbr-spec-val">100.0%</h4>
+          </div>
+          <div class="kpi-card mini">
+            <span class="kpi-label">Exactitud (Accuracy)</span>
+            <h4 class="kpi-value" id="rbr-acc-val">98.0%</h4>
+          </div>
+          <div class="kpi-card mini">
+            <span class="kpi-label">Medida F1</span>
+            <h4 class="kpi-value" id="rbr-f1-val">0.9796</h4>
+          </div>
+        </div>
+
+        <div class="grid-2-col">
+          <div class="card">
+            <div class="card-header">
+              <h3><i class="fa-solid fa-chart-area"></i> Curva ROC de RBR</h3>
+            </div>
+            <div class="chart-wrapper">
+              <canvas id="rbrRocChart"></canvas>
+            </div>
+          </div>
+          <div class="card">
+            <div class="card-header">
+              <h3><i class="fa-solid fa-sliders"></i> Sensibilidad y Especificidad por Umbral</h3>
+            </div>
+            <div class="chart-wrapper">
+              <canvas id="rbrTradeoffChart"></canvas>
+            </div>
+          </div>
+        </div>
+
+        <div class="card mt-4">
+          <div class="card-header flex-between">
+            <div>
+              <h3><i class="fa-solid fa-table-cells"></i> Matriz de Confusión y Métricas para los 51 Umbrales</h3>
+              <p class="card-subtitle">Cálculo de VP, FP, VN, FN y métricas derivadas en cada punto medio de corte</p>
+            </div>
+            <button class="btn btn-secondary btn-sm export-index-csv" data-index="RBR">
+              <i class="fa-solid fa-download"></i> Exportar Tabla
+            </button>
+          </div>
+          <div class="table-responsive max-height-table">
+            <table class="data-table matrix-table" id="rbr-matrix-table">
+              <thead>
+                <tr>
+                  <th>Umbral</th>
+                  <th>Valor de Corte</th>
+                  <th>VP</th>
+                  <th>FP</th>
+                  <th>VN</th>
+                  <th>FN</th>
+                  <th>Exactitud</th>
+                  <th>Error</th>
+                  <th>Sensibilidad</th>
+                  <th>Especificidad</th>
+                  <th>1 - Espec.</th>
+                  <th>Precisión</th>
+                  <th>Medida F</th>
+                  <th>Youden J</th>
+                </tr>
+              </thead>
+              <tbody id="rbr-matrix-body"></tbody>
+            </table>
+          </div>
+        </div>
+      </section>
+
+      <!-- TAB 5: ANALISIS RdNBR -->
+      <section id="tab-rdnbr" class="tab-pane index-analysis-pane" data-index-key="RdNBR">
+        <div class="index-detail-header">
+          <div class="index-title-group">
+            <span class="tag tag-rdnbr">RdNBR</span>
+            <h2>Relativized Differenced NBR</h2>
+          </div>
+          <div class="optimal-threshold-badge">
+            <span class="badge-label">Umbral Óptimo Seleccionado</span>
+            <span class="badge-value" id="rdnbr-opt-thresh-val">7.8410</span>
+          </div>
+        </div>
+
+        <div class="kpi-grid kpi-grid-6">
+          <div class="kpi-card mini">
+            <span class="kpi-label">AUC</span>
+            <h4 class="kpi-value text-success" id="rdnbr-auc-val">0.9824</h4>
+          </div>
+          <div class="kpi-card mini">
+            <span class="kpi-label">Youden J Máx</span>
+            <h4 class="kpi-value" id="rdnbr-youden-val">0.9200</h4>
+          </div>
+          <div class="kpi-card mini">
+            <span class="kpi-label">Sensibilidad (TPR)</span>
+            <h4 class="kpi-value text-success" id="rdnbr-sens-val">96.0%</h4>
+          </div>
+          <div class="kpi-card mini">
+            <span class="kpi-label">Especificidad (TNR)</span>
+            <h4 class="kpi-value text-info" id="rdnbr-spec-val">96.0%</h4>
+          </div>
+          <div class="kpi-card mini">
+            <span class="kpi-label">Exactitud (Accuracy)</span>
+            <h4 class="kpi-value" id="rdnbr-acc-val">96.0%</h4>
+          </div>
+          <div class="kpi-card mini">
+            <span class="kpi-label">Medida F1</span>
+            <h4 class="kpi-value" id="rdnbr-f1-val">0.9600</h4>
+          </div>
+        </div>
+
+        <div class="grid-2-col">
+          <div class="card">
+            <div class="card-header">
+              <h3><i class="fa-solid fa-chart-area"></i> Curva ROC de RdNBR</h3>
+            </div>
+            <div class="chart-wrapper">
+              <canvas id="rdnbrRocChart"></canvas>
+            </div>
+          </div>
+          <div class="card">
+            <div class="card-header">
+              <h3><i class="fa-solid fa-sliders"></i> Sensibilidad y Especificidad por Umbral</h3>
+            </div>
+            <div class="chart-wrapper">
+              <canvas id="rdnbrTradeoffChart"></canvas>
+            </div>
+          </div>
+        </div>
+
+        <div class="card mt-4">
+          <div class="card-header flex-between">
+            <div>
+              <h3><i class="fa-solid fa-table-cells"></i> Matriz de Confusión y Métricas para los 51 Umbrales</h3>
+              <p class="card-subtitle">Cálculo de VP, FP, VN, FN y métricas derivadas en cada punto medio de corte</p>
+            </div>
+            <button class="btn btn-secondary btn-sm export-index-csv" data-index="RdNBR">
+              <i class="fa-solid fa-download"></i> Exportar Tabla
+            </button>
+          </div>
+          <div class="table-responsive max-height-table">
+            <table class="data-table matrix-table" id="rdnbr-matrix-table">
+              <thead>
+                <tr>
+                  <th>Umbral</th>
+                  <th>Valor de Corte</th>
+                  <th>VP</th>
+                  <th>FP</th>
+                  <th>VN</th>
+                  <th>FN</th>
+                  <th>Exactitud</th>
+                  <th>Error</th>
+                  <th>Sensibilidad</th>
+                  <th>Especificidad</th>
+                  <th>1 - Espec.</th>
+                  <th>Precisión</th>
+                  <th>Medida F</th>
+                  <th>Youden J</th>
+                </tr>
+              </thead>
+              <tbody id="rdnbr-matrix-body"></tbody>
+            </table>
+          </div>
+        </div>
+      </section>
+
+      <!-- TAB 6: COMPARACION & HANLEY-MCNEIL -->
+      <section id="tab-comparison" class="tab-pane">
+        <div class="card">
+          <div class="card-header">
+            <h3><i class="fa-solid fa-scale-balanced"></i> Tabla Comparativa y Parámetros de Hanley & McNeil (1982)</h3>
+            <p class="card-subtitle">Comparación de desempeño y significancia estadística entre pares de curvas ROC</p>
+          </div>
+          <div class="table-responsive">
+            <table class="data-table comp-table" id="hanley-comp-table">
+              <thead>
+                <tr>
+                  <th>Parámetro / Métrica</th>
+                  <th>dNBR</th>
+                  <th>RBR</th>
+                  <th>RdNBR</th>
+                  <th>-</th>
+                  <th>dNBR vs. RBR</th>
+                  <th>RBR vs. RdNBR</th>
+                  <th>dNBR vs. RdNBR</th>
+                </tr>
+              </thead>
+              <tbody>
+                <tr>
+                  <td><strong>AUC (Área Bajo la Curva)</strong></td>
+                  <td id="comp-auc-dnbr">0.9104</td>
+                  <td id="comp-auc-rbr">0.9952</td>
+                  <td id="comp-auc-rdnbr">0.9824</td>
+                  <td><strong>Diferencia</strong></td>
+                  <td id="comp-diff-1">0.0848</td>
+                  <td id="comp-diff-2">0.0128</td>
+                  <td id="comp-diff-3">0.0720</td>
+                </tr>
+                <tr>
+                  <td><strong>Error estándar (SPSS, DeLong)</strong></td>
+                  <td id="comp-sedelong-dnbr">0.0390</td>
+                  <td id="comp-sedelong-rbr">0.0060</td>
+                  <td id="comp-sedelong-rdnbr">0.0140</td>
+                  <td><strong>SE Combinado</strong></td>
+                  <td id="comp-secomb-1">0.0445</td>
+                  <td id="comp-secomb-2">0.0216</td>
+                  <td id="comp-secomb-3">0.0474</td>
+                </tr>
+                <tr>
+                  <td><strong>Na (Casos positivos - Quema)</strong></td>
+                  <td id="comp-na-dnbr">25</td>
+                  <td id="comp-na-rbr">25</td>
+                  <td id="comp-na-rdnbr">25</td>
+                  <td><strong>Estadístico Z</strong></td>
+                  <td id="comp-z-1">1.9053</td>
+                  <td id="comp-z-2">0.5916</td>
+                  <td id="comp-z-3">1.5182</td>
+                </tr>
+                <tr>
+                  <td><strong>Nn (Casos negativos - Control)</strong></td>
+                  <td id="comp-nn-dnbr">25</td>
+                  <td id="comp-nn-rbr">25</td>
+                  <td id="comp-nn-rdnbr">25</td>
+                  <td><strong>p-valor</strong></td>
+                  <td id="comp-p-1">0.0567</td>
+                  <td id="comp-p-2">0.5541</td>
+                  <td id="comp-p-3">0.1290</td>
+                </tr>
+                <tr>
+                  <td><strong>Q1</strong></td>
+                  <td id="comp-q1-dnbr">0.8355</td>
+                  <td id="comp-q1-rbr">0.9904</td>
+                  <td id="comp-q1-rdnbr">0.9654</td>
+                  <td><strong>Significancia</strong></td>
+                  <td id="comp-sig-1"><span class="badge-stat not-sig">NO SIGNIFICATIVO</span></td>
+                  <td id="comp-sig-2"><span class="badge-stat not-sig">NO SIGNIFICATIVO</span></td>
+                  <td id="comp-sig-3"><span class="badge-stat not-sig">NO SIGNIFICATIVO</span></td>
+                </tr>
+                <tr>
+                  <td><strong>Q2</strong></td>
+                  <td id="comp-q2-dnbr">0.8677</td>
+                  <td id="comp-q2-rbr">0.9928</td>
+                  <td id="comp-q2-rdnbr">0.9737</td>
+                  <td><strong>Criterio</strong></td>
+                  <td colspan="3" class="text-center text-muted">p &lt; 0.05 (Nivel de significancia \(\alpha = 0.05\))</td>
+                </tr>
+                <tr>
+                  <td><strong>Error estándar (Hanley & McNeil)</strong></td>
+                  <td id="comp-sehanley-dnbr">0.0434</td>
+                  <td id="comp-sehanley-rbr">0.0100</td>
+                  <td id="comp-sehanley-rdnbr">0.0192</td>
+                  <td>-</td>
+                  <td>-</td>
+                  <td>-</td>
+                  <td>-</td>
+                </tr>
+              </tbody>
+            </table>
+          </div>
+        </div>
+
+        <div class="grid-3-col mt-4">
+          <div class="info-card">
+            <div class="info-card-icon"><i class="fa-solid fa-square-root-variable"></i></div>
+            <h4>Parámetro Q1</h4>
+            <p>Representa la probabilidad de que <strong>dos puntos de quema</strong> elegidos al azar sean ambos calificados con un índice superior a un punto de no quema.</p>
+            <code>Q1 = AUC / (2 - AUC)</code>
+          </div>
+          <div class="info-card">
+            <div class="info-card-icon"><i class="fa-solid fa-chart-pie"></i></div>
+            <h4>Parámetro Q2</h4>
+            <p>Representa la probabilidad de que <strong>un punto de quema</strong> sea calificado con un índice superior a dos puntos de no quema elegidos al azar.</p>
+            <code>Q2 = (2 * AUC²) / (1 + AUC)</code>
+          </div>
+          <div class="info-card">
+            <div class="info-card-icon"><i class="fa-solid fa-shield-halved"></i></div>
+            <h4>Error Estándar (SE) y Prueba Z</h4>
+            <p>Cuanto menor sea el <strong>SE</strong>, mayor es la certeza del clasificador. La prueba Z contrasta si la diferencia de AUC entre índices es estadísticamente significativa.</p>
+            <code>Z = (AUC₁ - AUC₂) / SE_comb</code>
+          </div>
+        </div>
+      </section>
+
+      <!-- TAB 7: CLASIFICADOR EN VIVO -->
+      <section id="tab-classifier" class="tab-pane">
+        <div class="grid-2-col">
+          <div class="card">
+            <div class="card-header">
+              <h3><i class="fa-solid fa-calculator"></i> Clasificador en Tiempo Real de Puntos Espectrales</h3>
+              <p class="card-subtitle">Ingresa un valor de índice para predecir si corresponde a un área quemada según el umbral óptimo</p>
+            </div>
+            <div class="form-group">
+              <label for="calc-index-select">Seleccionar Índice Espectral:</label>
+              <select id="calc-index-select" class="form-control">
+                <option value="RBR" selected>RBR (Relativized Burn Ratio - Recomendado AUC: 0.9952)</option>
+                <option value="RdNBR">RdNBR (Relativized Differenced NBR - AUC: 0.9824)</option>
+                <option value="dNBR">dNBR (Differenced Normalized Burn Ratio - AUC: 0.9104)</option>
+              </select>
+            </div>
+
+            <div class="form-group">
+              <label for="calc-input-val">Valor del Índice Observado:</label>
+              <div class="input-with-action">
+                <input type="number" step="any" id="calc-input-val" class="form-control" placeholder="Ej: 0.35 para RBR, o 620 para dNBR">
+                <button class="btn btn-primary" id="btn-run-classify">
+                  <i class="fa-solid fa-bolt"></i> Clasificar
+                </button>
+              </div>
+            </div>
+
+            <div class="threshold-reference-box">
+              <span>Umbral Óptimo de Decisión:</span>
+              <strong id="calc-active-thresh">0.2871</strong>
+            </div>
+          </div>
+
+          <div class="card">
+            <div class="card-header">
+              <h3><i class="fa-solid fa-square-poll-vertical"></i> Resultado del Diagnóstico</h3>
+            </div>
+            <div id="classifier-result-box" class="result-placeholder">
+              <i class="fa-solid fa-arrow-left"></i>
+              <p>Ingresa un valor a la izquierda para ver el diagnóstico y severidad proyectada.</p>
+            </div>
+          </div>
+        </div>
+      </section>
+    </main>
+  </div>
+
+  <!-- Modal: Import CSV -->
+  <div class="modal-overlay" id="import-modal">
+    <div class="modal-card">
+      <div class="modal-header">
+        <h3><i class="fa-solid fa-file-csv"></i> Cargar Nuevos Datos de Muestreo</h3>
+        <button class="modal-close" id="modal-close-btn">&times;</button>
+      </div>
+      <div class="modal-body">
+        <p>Carga un archivo CSV con las columnas: <code>ID, Clase, dNBR, RBR, RdNBR</code></p>
+        <div class="drop-zone" id="drop-zone">
+          <i class="fa-solid fa-cloud-arrow-up"></i>
+          <p>Arrastra tu archivo CSV aquí o haz clic para seleccionarlo</p>
+          <input type="file" id="file-input" accept=".csv, .txt">
+        </div>
+        <div class="mt-3">
+          <label>O pega el texto CSV/Tabulado directamente:</label>
+          <textarea id="paste-csv-textarea" class="form-control" rows="5" placeholder="ID,Clase,dNBR,RBR,RdNBR&#10;1,1,640.5,0.34,8.2&#10;2,0,120.2,0.08,1.4"></textarea>
+        </div>
+      </div>
+      <div class="modal-footer">
+        <button class="btn btn-secondary" id="modal-cancel-btn">Cancelar</button>
+        <button class="btn btn-primary" id="btn-process-import">Procesar e Importar</button>
+      </div>
+    </div>
+  </div>
+
+  <script src="app.js"></script>
+</body>
+</html>
